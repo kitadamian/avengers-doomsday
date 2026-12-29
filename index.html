@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Avengers: Doomsday - Obrona Multiwersum</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        'display': ['Orbitron', 'sans-serif'],
+                        'body': ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        doom: {
+                            green: '#10b981',
+                            dark: '#064e3b',
+                            glow: '#34d399',
+                            metal: '#334155',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Fonty Google -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
+    <!-- Tone.js do muzyki i efektów dźwiękowych -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .doom-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+        }
+        .doom-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 0 25px rgba(16, 185, 129, 0.7);
+        }
+        .doom-btn:active {
+            transform: translateY(1px) scale(0.97);
+        }
+        @keyframes pulse-glow {
+            0%, 100% { filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.6)); }
+            50% { filter: drop-shadow(0 0 22px rgba(52, 211, 153, 0.9)); }
+        }
+        .title-glow {
+            animation: pulse-glow 3s infinite ease-in-out;
+        }
+        .glass-panel {
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-body transition-colors duration-300 h-screen w-screen flex flex-col">
+
+    <!-- Górny pasek narzędzi (HUD & Kontrolki) -->
+    <header class="w-full px-4 py-2 flex items-center justify-between bg-white/80 dark:bg-slate-900/80 glass-panel border-b border-slate-200 dark:border-emerald-900/50 z-20 shrink-0">
+        <div class="flex items-center gap-3">
+            <!-- Ikona Tarczy / Reaktora -->
+            <div class="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500 flex items-center justify-center">
+                <svg class="w-5 h-5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z"/>
+                    <circle cx="12" cy="11" r="3"/>
+                </svg>
+            </div>
+            <div class="flex flex-col leading-tight">
+                <span class="font-display font-bold text-sm sm:text-base tracking-wider text-emerald-600 dark:text-emerald-400">AVENGERS: DOOMSDAY</span>
+                <div class="flex items-center gap-3 text-xs font-semibold">
+                    <span>WYNIK: <span id="hudScore" class="text-emerald-600 dark:text-emerald-400 font-display">0</span></span>
+                    <span>REKORD: <span id="hudHighScore" class="text-amber-600 dark:text-amber-400 font-display">0</span></span>
+                    <span>FALA: <span id="hudWave" class="text-cyan-600 dark:text-cyan-400 font-display">1</span></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Przyciski akcji: Dźwięk, Tryb Ciemny, Info -->
+        <div class="flex items-center gap-2">
+            <!-- Przełącznik muzyki -->
+            <button id="musicToggle" title="Muzyka w tle" class="p-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-emerald-500/20 text-slate-700 dark:text-emerald-400 transition-colors border border-transparent dark:border-emerald-800/50">
+                <svg id="musicIconOn" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 18V5l12-2v13"></path>
+                    <circle cx="6" cy="18" r="3"></circle>
+                    <circle cx="18" cy="16" r="3"></circle>
+                </svg>
+                <svg id="musicIconOff" class="w-5 h-5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 18V5l12-2v13"></path>
+                    <circle cx="6" cy="18" r="3"></circle>
+                    <circle cx="18" cy="16" r="3"></circle>
+                    <line x1="2" y1="2" x2="22" y2="22" stroke="currentColor" stroke-width="2"></line>
+                </svg>
+            </button>
+
+            <!-- Przełącznik SFX -->
+            <button id="sfxToggle" title="Efekty dźwiękowe" class="p-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-emerald-500/20 text-slate-700 dark:text-emerald-400 transition-colors border border-transparent dark:border-emerald-800/50">
+                <svg id="sfxIconOn" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+                <svg id="sfxIconOff" class="w-5 h-5 hidden text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+            </button>
+
+            <!-- Przełącznik Trybu Ciemnego -->
+            <button id="themeToggle" title="Zmień motyw (Jasny / Ciemny)" class="p-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-emerald-500/20 text-slate-700 dark:text-amber-400 transition-colors border border-transparent dark:border-emerald-800/50">
+                <svg id="themeSun" class="w-5 h-5 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="5"></circle>
+                    <line x1="12" y1="1" x2="12" y2="3"></line>
+                    <line x1="12" y1="21" x2="12" y2="23"></line>
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                    <line x1="1" y1="12" x2="3" y2="12"></line>
+                    <line x1="21" y1="12" x2="23" y2="12"></line>
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                </svg>
+                <svg id="themeMoon" class="w-5 h-5 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+            </button>
+
+            <!-- Przycisk O Autorze -->
+            <button id="aboutBtn" title="O autorze" class="p-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-emerald-500/20 text-slate-700 dark:text-emerald-400 transition-colors border border-transparent dark:border-emerald-800/50">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Główny obszar gry -->
+    <main class="relative flex-1 w-full overflow-hidden flex items-center justify-center">
+        <!-- Canvas gry -->
+        <canvas id="gameCanvas" class="w-full h-full"></canvas>
+
+        <!-- Pasek zdrowia (widoczny podczas gry) -->
+        <div id="healthBarContainer" class="absolute top-3 left-1/2 -translate-x-1/2 w-56 sm:w-72 hidden z-10 pointer-events-none">
+            <div class="flex justify-between text-[10px] font-display font-bold tracking-wider mb-1 text-emerald-700 dark:text-emerald-300">
+                <span>INTEGRALNOŚĆ TARCZY</span>
+                <span id="healthText">100%</span>
+            </div>
+            <div class="w-full h-3 bg-slate-300/80 dark:bg-slate-800/80 rounded-full overflow-hidden border border-slate-400/50 dark:border-emerald-500/40 p-0.5">
+                <div id="healthFill" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full transition-all duration-200" style="width: 100%;"></div>
+            </div>
+        </div>
+
+        <!-- Ekran Startowy -->
+        <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-center p-4 bg-slate-100/75 dark:bg-slate-950/75 glass-panel z-10">
+            <div class="max-w-md w-full bg-white/90 dark:bg-slate-900/90 border border-slate-300 dark:border-emerald-500/40 rounded-3xl p-6 sm:p-8 shadow-2xl text-center">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/50 mb-4 title-glow">
+                    <svg class="w-10 h-10 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z"/>
+                        <path d="M12 8v8M8 12h8"/>
+                    </svg>
+                </div>
+                <h1 class="font-display font-black text-3xl sm:text-4xl tracking-wider text-slate-900 dark:text-white mb-1">
+                    AVENGERS
+                </h1>
+                <h2 class="font-display font-extrabold text-xl sm:text-2xl tracking-[0.25em] text-emerald-600 dark:text-emerald-400 mb-4">
+                    DOOMSDAY
+                </h2>
+                <p class="text-sm text-slate-600 dark:text-slate-300 mb-6 leading-relaxed">
+                    Doktor Doom niszczy kolejne linie czasowe! Steruj strażnikiem multiwersum, niszcz wrogie Doomboty i zbieraj zielone rdzenie energii.
+                </p>
+
+                <div class="grid grid-cols-2 gap-2 text-xs text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/70 rounded-xl p-3 mb-6 border border-slate-200 dark:border-slate-700">
+                    <div>
+                        <span class="font-bold text-slate-800 dark:text-slate-200 block mb-0.5">Komputer</span>
+                        Strzałki / WASD / Mysz<br>Spacja = Impuls EMP
+                    </div>
+                    <div>
+                        <span class="font-bold text-slate-800 dark:text-slate-200 block mb-0.5">Telefon / Tablet</span>
+                        Przesuwaj palcem po ekranie<br>Przycisk EMP na dole
+                    </div>
+                </div>
+
+                <button id="startBtn" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white font-display font-bold text-lg tracking-wider doom-btn cursor-pointer">
+                    ROZPOCZNIJ BITWĘ
+                </button>
+            </div>
+        </div>
+
+        <!-- Ekran Koniec Gry -->
+        <div id="gameOverScreen" class="absolute inset-0 flex flex-col items-center justify-center p-4 bg-slate-900/75 glass-panel z-10 hidden">
+            <div class="max-w-sm w-full bg-white dark:bg-slate-900 border border-red-500/50 rounded-3xl p-6 sm:p-8 shadow-2xl text-center">
+                <h2 class="font-display font-black text-3xl text-red-600 dark:text-red-500 mb-2 tracking-wider">
+                    LINIA CZASOWA UPADŁA
+                </h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
+                    Siły Doktora Dooma przełamały obronę.
+                </p>
+                <div class="grid grid-cols-2 gap-3 mb-6">
+                    <div class="bg-slate-100 dark:bg-slate-800 rounded-2xl p-3 border border-slate-200 dark:border-slate-700">
+                        <span class="text-xs text-slate-500 dark:text-slate-400 block">TWÓJ WYNIK</span>
+                        <span id="finalScore" class="font-display font-bold text-2xl text-emerald-600 dark:text-emerald-400">0</span>
+                    </div>
+                    <div class="bg-slate-100 dark:bg-slate-800 rounded-2xl p-3 border border-slate-200 dark:border-slate-700">
+                        <span class="text-xs text-slate-500 dark:text-slate-400 block">NAJLEPSZY</span>
+                        <span id="finalHighScore" class="font-display font-bold text-2xl text-amber-600 dark:text-amber-400">0</span>
+                    </div>
+                </div>
+                <button id="restartBtn" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white font-display font-bold text-lg tracking-wider doom-btn cursor-pointer">
+                    ZAGRAJ PONOWNIE
+                </button>
+            </div>
+        </div>
+
+        <!-- Modal: O Autorze -->
+        <div id="aboutModal" class="absolute inset-0 flex items-center justify-center p-4 bg-slate-950/70 glass-panel z-30 hidden">
+            <div class="max-w-sm w-full bg-white dark:bg-slate-900 border border-emerald-500/40 rounded-3xl p-6 shadow-2xl text-center relative">
+                <button id="closeAboutBtn" class="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center mb-4">
+                    <svg class="w-8 h-8 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                </div>
+                <h3 class="font-display font-bold text-xl text-slate-900 dark:text-white mb-1">Autor Gry</h3>
+                <p class="text-lg font-bold text-emerald-600 dark:text-emerald-400 mb-3">Damian Kita</p>
+                <p class="text-sm text-slate-600 dark:text-slate-400 mb-5">
+                    Dziękuję za zagranie w grę inspirowaną filmem Avengers: Doomsday! Sprawdź moje pozostałe projekty i linki:
+                </p>
+                <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition-colors doom-btn">
+                    <span>linktr.ee/kitadamian</span>
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                        <polyline points="15 3 21 3 21 9"></polyline>
+                        <line x1="10" y1="14" x2="21" y2="3"></line>
+                    </svg>
+                </a>
+            </div>
+        </div>
+
+        <!-- Przycisk EMP (widoczny na dole podczas gry - świetny na urządzenia mobilne) -->
+        <button id="empBtn" class="absolute bottom-4 right-4 hidden z-10 flex items-center gap-2 px-4 py-3 rounded-2xl bg-cyan-600/90 hover:bg-cyan-500 text-white font-display font-bold text-sm shadow-lg border border-cyan-300/60 active:scale-95 transition-all">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+            <span id="empText">EMP GOTOWE</span>
+        </button>
+    </main>
+
+    <!-- Stopka z informacją o autorze -->
+    <footer class="w-full py-1.5 px-4 text-center text-xs bg-white/80 dark:bg-slate-900/80 border-t border-slate-200 dark:border-emerald-900/40 text-slate-600 dark:text-slate-400 shrink-0 z-20">
+        Autor: <strong class="text-slate-800 dark:text-slate-200">Damian Kita</strong> —
+        <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer" class="text-emerald-600 dark:text-emerald-400 hover:underline font-semibold">
+            https://linktr.ee/kitadamian
+        </a>
+    </footer>
+
+    <script>
+        // ==========================================
+        // KONFIGURACJA AUDIO (Tone.js)
+        // ==========================================
+        let sfxEnabled = true;
+        let musicEnabled = false;
+        let audioInitialized = false;
+        let musicLoop = null;
+        let synthShot, synthExplosion, synthPickup, synthDamage, synthEmp, bassSynth;
+
+        /**
+         * Inicjalizuje syntezatory Tone.js po pierwszej interakcji użytkownika
+         */
+        async function initAudio() {
+            if (audioInitialized) return;
+            try {
+                await Tone.start();
+
+                synthShot = new Tone.MembraneSynth({
+                    pitchDecay: 0.02,
+                    octaves: 2,
+                    envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.05 }
+                }).toDestination();
+                synthShot.volume.value = -14;
+
+                synthExplosion = new Tone.NoiseSynth({
+                    noise: { type: 'brown' },
+                    envelope: { attack: 0.005, decay: 0.25, sustain: 0 }
+                }).toDestination();
+                synthExplosion.volume.value = -10;
+
+                synthPickup = new Tone.Synth({
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.2 }
+                }).toDestination();
+                synthPickup.volume.value = -10;
+
+                synthDamage = new Tone.Synth({
+                    oscillator: { type: 'sawtooth' },
+                    envelope: { attack: 0.01, decay: 0.2, sustain: 0, release: 0.1 }
+                }).toDestination();
+                synthDamage.volume.value = -8;
+
+                synthEmp = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'sawtooth' },
+                    envelope: { attack: 0.05, decay: 0.6, sustain: 0.1, release: 0.8 }
+                }).toDestination();
+                synthEmp.volume.value = -10;
+
+                // Syntezator basowy do mrocznej muzyki w stylu Doomsday
+                bassSynth = new Tone.MonoSynth({
+                    oscillator: { type: 'sawtooth' },
+                    filter: { Q: 2, type: 'lowpass', rolloff: -24 },
+                    envelope: { attack: 0.05, decay: 0.2, sustain: 0.4, release: 0.4 },
+                    filterEnvelope: { attack: 0.06, decay: 0.2, sustain: 0.5, release: 0.4, baseFrequency: 120, octaves: 2 }
+                }).toDestination();
+                bassSynth.volume.value = -14;
+
+                const notes = ['C2', 'C2', 'Eb2', 'C2', 'G2', 'F2', 'Eb2', 'Bb1'];
+                let step = 0;
+                musicLoop = new Tone.Loop(time => {
+                    if (musicEnabled) {
+                        bassSynth.triggerAttackRelease(notes[step % notes.length], '8n', time);
+                        step++;
+                    }
+                }, '8n');
+
+                Tone.Transport.bpm.value = 118;
+                if (Tone.Transport.state !== 'started') {
+                    Tone.Transport.start();
+                }
+                audioInitialized = true;
+            } catch (e) {
+                console.warn('Audio init error:', e);
+            }
+        }
+
+        function playSound(type) {
+            if (!sfxEnabled || !audioInitialized) return;
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.context.resume();
+                }
+                const now = Tone.now();
+                if (type === 'shot') synthShot.triggerAttackRelease('C5', '16n', now);
+                else if (type === 'explosion') synthExplosion.triggerAttackRelease('8n', now);
+                else if (type === 'pickup') synthPickup.triggerAttackRelease('A5', '16n', now);
+                else if (type === 'damage') synthDamage.triggerAttackRelease('G2', '8n', now);
+                else if (type === 'emp') synthEmp.triggerAttackRelease(['C3', 'G3', 'C4', 'Eb4'], '2n', now);
+            } catch (e) {
+                console.warn('SFX error:', e);
+            }
+        }
+
+        function playSound(type) {
+            if (!sfxEnabled || !audioInitialized) return;
+            try {
+                if (type === 'shot') synthShot.triggerAttackRelease('C5', '16n');
+                else if (type === 'explosion') synthExplosion.triggerAttackRelease('8n');
+                else if (type === 'pickup') synthPickup.triggerAttackRelease('A5', '16n');
+                else if (type === 'damage') synthDamage.triggerAttackRelease('G2', '8n');
+                else if (type === 'emp') synthEmp.triggerAttackRelease(['C3', 'G3', 'C4', 'Eb4'], '2n');
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // ELEMENTY DOM I STAN GRY
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const aboutModal = document.getElementById('aboutModal');
+        const healthBarContainer = document.getElementById('healthBarContainer');
+        const healthFill = document.getElementById('healthFill');
+        const healthText = document.getElementById('healthText');
+        const empBtn = document.getElementById('empBtn');
+        const empText = document.getElementById('empText');
+
+        const hudScore = document.getElementById('hudScore');
+        const hudHighScore = document.getElementById('hudHighScore');
+        const hudWave = document.getElementById('hudWave');
+        const finalScore = document.getElementById('finalScore');
+        const finalHighScore = document.getElementById('finalHighScore');
+
+        let highScore = parseInt(localStorage.getItem('avengersDoomsdayHighScore') || '0', 10);
+        hudHighScore.textContent = highScore;
+
+        let gameRunning = false;
+        let animationId = null;
+        let score = 0;
+        let wave = 1;
+        let frameCount = 0;
+
+        // Rozmiar Canvas
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // Gracz
+        const player = {
+            x: 0,
+            y: 0,
+            radius: 18,
+            speed: 7,
+            health: 100,
+            maxHealth: 100,
+            fireRate: 12,
+            empCharge: 100, // 0..100
+            invulnerable: 0
+        };
+
+        let bullets = [];
+        let enemies = [];
+        let particles = [];
+        let pickups = [];
+        let stars = [];
+        let empWave = null;
+
+        // Sterowanie
+        const keys = {};
+        let isDragging = false;
+        let pointerTarget = null;
+
+        // Inicjalizacja tła gwiazd / portali
+        function initStars() {
+            stars = [];
+            for (let i = 0; i < 65; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2 + 0.5,
+                    speed: Math.random() * 1.5 + 0.3
+                });
+            }
+        }
+
+        // Start gry
+        async function startGame() {
+            await initAudio();
+            if (musicEnabled && musicLoop) musicLoop.start(0);
+
+            resizeCanvas();
+            initStars();
+
+            score = 0;
+            wave = 1;
+            frameCount = 0;
+            player.x = canvas.width / 2;
+            player.y = canvas.height - 90;
+            player.health = 100;
+            player.empCharge = 100;
+            player.invulnerable = 0;
+
+            bullets = [];
+            enemies = [];
+            particles = [];
+            pickups = [];
+            empWave = null;
+
+            updateHUD();
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            healthBarContainer.classList.remove('hidden');
+            empBtn.classList.remove('hidden');
+
+            gameRunning = true;
+            if (animationId) cancelAnimationFrame(animationId);
+            gameLoop();
+        }
+
+        function endGame() {
+            gameRunning = false;
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('avengersDoomsdayHighScore', String(highScore));
+            }
+            hudHighScore.textContent = highScore;
+            finalScore.textContent = score;
+            finalHighScore.textContent = highScore;
+
+            healthBarContainer.classList.add('hidden');
+            empBtn.classList.add('hidden');
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        function updateHUD() {
+            hudScore.textContent = score;
+            hudWave.textContent = wave;
+            const hpPct = Math.max(0, Math.round((player.health / player.maxHealth) * 100));
+            healthFill.style.width = hpPct + '%';
+            healthText.textContent = hpPct + '%';
+
+            if (hpPct > 50) {
+                healthFill.className = 'h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full transition-all duration-200';
+            } else if (hpPct > 25) {
+                healthFill.className = 'h-full bg-gradient-to-r from-amber-500 to-yellow-400 rounded-full transition-all duration-200';
+            } else {
+                healthFill.className = 'h-full bg-gradient-to-r from-red-600 to-rose-500 rounded-full transition-all duration-200';
+            }
+
+            if (player.empCharge >= 100) {
+                empBtn.disabled = false;
+                empBtn.classList.remove('opacity-50');
+                empText.textContent = 'EMP GOTOWE';
+            } else {
+                empBtn.disabled = true;
+                empBtn.classList.add('opacity-50');
+                empText.textContent = `EMP ${Math.floor(player.empCharge)}%`;
+            }
+        }
+
+        function triggerEMP() {
+            if (!gameRunning || player.empCharge < 100) return;
+            player.empCharge = 0;
+            playSound('emp');
+            empWave = {
+                x: player.x,
+                y: player.y,
+                radius: 20,
+                maxRadius: Math.max(canvas.width, canvas.height) * 0.9,
+                alpha: 1
+            };
+
+            // Zniszcz wszystkich wrogów na ekranie
+            enemies.forEach(e => {
+                createExplosion(e.x, e.y, '#34d399', 14);
+                score += e.points;
+            });
+            enemies = [];
+            updateHUD();
+        }
+
+        function createExplosion(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 4 + 1;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1,
+                    color,
+                    size: Math.random() * 3 + 2
+                });
+            }
+        }
+
+        function spawnEnemy() {
+            const typeRoll = Math.random();
+            let radius = 16;
+            let hp = 1;
+            let speed = 2 + wave * 0.25;
+            let points = 100;
+            let color = '#10b981'; // Zielony Doombot
+
+            if (typeRoll > 0.8 && wave >= 2) {
+                // Ciężki Doombot
+                radius = 24;
+                hp = 3 + Math.floor(wave / 3);
+                speed = 1.4 + wave * 0.15;
+                points = 250;
+                color = '#059669';
+            } else if (typeRoll > 0.6) {
+                // Szybki zwiadowca
+                radius = 12;
+                hp = 1;
+                speed = 3.2 + wave * 0.3;
+                points = 150;
+                color = '#a855f7';
+            }
+
+            enemies.push({
+                x: Math.random() * (canvas.width - radius * 2) + radius,
+                y: -radius - 10,
+                radius,
+                hp,
+                maxHp: hp,
+                speed,
+                points,
+                color
+            });
+        }
+
+        // Główna pętla gry
+        function gameLoop() {
+            if (!gameRunning) return;
+            animationId = requestAnimationFrame(gameLoop);
+            frameCount++;
+
+            const isDark = document.documentElement.classList.contains('dark');
+
+            // Tło
+            ctx.fillStyle = isDark ? '#020617' : '#f1f5f9';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Gwiazdy / Energia multiwersum
+            ctx.fillStyle = isDark ? 'rgba(52, 211, 153, 0.35)' : 'rgba(16, 185, 129, 0.35)';
+            for (const s of stars) {
+                s.y += s.speed;
+                if (s.y > canvas.height) {
+                    s.y = -4;
+                    s.x = Math.random() * canvas.width;
+                }
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Ruch gracza (klawiatura)
+            if (keys['ArrowLeft'] || keys['a'] || keys['A']) player.x -= player.speed;
+            if (keys['ArrowRight'] || keys['d'] || keys['D']) player.x += player.speed;
+            if (keys['ArrowUp'] || keys['w'] || keys['W']) player.y -= player.speed;
+            if (keys['ArrowDown'] || keys['s'] || keys['S']) player.y += player.speed;
+
+            // Ruch gracza (dotyk / mysz)
+            if (pointerTarget) {
+                player.x += (pointerTarget.x - player.x) * 0.22;
+                player.y += (pointerTarget.y - player.y) * 0.22;
+            }
+
+            // Granice ekranu
+            player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
+            player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
+
+            if (player.invulnerable > 0) player.invulnerable--;
+            if (player.empCharge < 100) {
+                player.empCharge = Math.min(100, player.empCharge + 0.08);
+            }
+
+            // Automatyczne strzelanie
+            if (frameCount % player.fireRate === 0) {
+                bullets.push({
+                    x: player.x,
+                    y: player.y - player.radius,
+                    speed: 10,
+                    radius: 4
+                });
+                playSound('shot');
+            }
+
+            // Fale i spawn wrogów
+            wave = 1 + Math.floor(score / 1500);
+            const spawnInterval = Math.max(18, 55 - wave * 4);
+            if (frameCount % spawnInterval === 0) {
+                spawnEnemy();
+            }
+
+            // Aktualizacja i rysowanie fali EMP
+            if (empWave) {
+                empWave.radius += 25;
+                empWave.alpha = 1 - empWave.radius / empWave.maxRadius;
+                ctx.save();
+                ctx.strokeStyle = `rgba(34, 211, 238, ${empWave.alpha})`;
+                ctx.lineWidth = 8;
+                ctx.beginPath();
+                ctx.arc(empWave.x, empWave.y, empWave.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+                if (empWave.radius >= empWave.maxRadius) empWave = null;
+            }
+
+            // Pociski
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                b.y -= b.speed;
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (b.y < -10) bullets.splice(i, 1);
+            }
+
+            // Wrogowie (Doomboty)
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const e = enemies[i];
+                e.y += e.speed;
+
+                // Rysowanie Doombota
+                ctx.save();
+                ctx.translate(e.x, e.y);
+                ctx.fillStyle = e.color;
+                ctx.beginPath();
+                ctx.moveTo(0, e.radius);
+                ctx.lineTo(-e.radius, -e.radius * 0.7);
+                ctx.lineTo(0, -e.radius * 0.3);
+                ctx.lineTo(e.radius, -e.radius * 0.7);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.restore();
+
+                // Kolizja pocisk -> wróg
+                let destroyed = false;
+                for (let j = bullets.length - 1; j >= 0; j--) {
+                    const b = bullets[j];
+                    const dist = Math.hypot(e.x - b.x, e.y - b.y);
+                    if (dist < e.radius + b.radius) {
+                        bullets.splice(j, 1);
+                        e.hp--;
+                        if (e.hp <= 0) {
+                            score += e.points;
+                            createExplosion(e.x, e.y, e.color, 12);
+                            playSound('explosion');
+                            if (Math.random() < 0.18) {
+                                pickups.push({ x: e.x, y: e.y, speed: 2.2, radius: 9 });
+                            }
+                            enemies.splice(i, 1);
+                            destroyed = true;
+                        }
+                        break;
+                    }
+                }
+                if (destroyed) continue;
+
+                // Kolizja wróg -> gracz
+                const distToPlayer = Math.hypot(e.x - player.x, e.y - player.y);
+                if (distToPlayer < e.radius + player.radius && player.invulnerable === 0) {
+                    player.health -= 20;
+                    player.invulnerable = 45;
+                    playSound('damage');
+                    createExplosion(player.x, player.y, '#ef4444', 15);
+                    enemies.splice(i, 1);
+                    if (player.health <= 0) {
+                        updateHUD();
+                        endGame();
+                        return;
+                    }
+                    continue;
+                }
+
+                // Wróg poza ekranem
+                if (e.y > canvas.height + e.radius) {
+                    enemies.splice(i, 1);
+                }
+            }
+
+            // Rdzenie energii (Pickups)
+            for (let i = pickups.length - 1; i >= 0; i--) {
+                const p = pickups[i];
+                p.y += p.speed;
+
+                ctx.fillStyle = '#34d399';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                const dist = Math.hypot(p.x - player.x, p.y - player.y);
+                if (dist < p.radius + player.radius + 8) {
+                    score += 50;
+                    player.health = Math.min(player.maxHealth, player.health + 10);
+                    player.empCharge = Math.min(100, player.empCharge + 15);
+                    playSound('pickup');
+                    pickups.splice(i, 1);
+                    continue;
+                }
+
+                if (p.y > canvas.height + 20) pickups.splice(i, 1);
+            }
+
+            // Cząsteczki
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.life -= 0.03;
+                ctx.globalAlpha = Math.max(0, pt.life);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+
+            // Rysowanie gracza (Tarcza / Strażnik)
+            if (player.invulnerable === 0 || frameCount % 6 < 3) {
+                ctx.save();
+                ctx.translate(player.x, player.y);
+                ctx.fillStyle = '#0284c7';
+                ctx.beginPath();
+                ctx.moveTo(0, -player.radius);
+                ctx.lineTo(player.radius, player.radius);
+                ctx.lineTo(0, player.radius * 0.5);
+                ctx.lineTo(-player.radius, player.radius);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Świecący rdzeń
+                ctx.fillStyle = '#e0f2fe';
+                ctx.beginPath();
+                ctx.arc(0, 0, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            if (frameCount % 6 === 0) updateHUD();
+        }
+
+        // ==========================================
+        // OBSŁUGA ZDARZEŃ
+        // ==========================================
+        window.addEventListener('keydown', e => {
+            keys[e.key] = true;
+            if (e.code === 'Space' && gameRunning) {
+                e.preventDefault();
+                triggerEMP();
+            }
+        });
+        window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+        // Dotyk i mysz na canvas
+        function setPointer(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            pointerTarget = {
+                x: clientX - rect.left,
+                y: clientY - rect.top - 25
+            };
+        }
+
+        canvas.addEventListener('mousedown', e => { isDragging = true; setPointer(e.clientX, e.clientY); });
+        window.addEventListener('mousemove', e => { if (isDragging) setPointer(e.clientX, e.clientY); });
+        window.addEventListener('mouseup', () => { isDragging = false; pointerTarget = null; });
+
+        canvas.addEventListener('touchstart', e => {
+            if (e.touches.length > 0) setPointer(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        canvas.addEventListener('touchmove', e => {
+            if (e.touches.length > 0) setPointer(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        canvas.addEventListener('touchend', () => { pointerTarget = null; });
+
+        // Przyciski interfejsu
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', startGame);
+        empBtn.addEventListener('click', triggerEMP);
+
+        // Tryb ciemny
+        document.getElementById('themeToggle').addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+        });
+
+        // Muzyka
+        document.getElementById('musicToggle').addEventListener('click', async () => {
+            await initAudio();
+            if (Tone.context.state !== 'running') {
+                await Tone.context.resume();
+            }
+            musicEnabled = !musicEnabled;
+            document.getElementById('musicIconOn').classList.toggle('hidden', !musicEnabled);
+            document.getElementById('musicIconOff').classList.toggle('hidden', musicEnabled);
+            if (musicEnabled && musicLoop) {
+                if (Tone.Transport.state !== 'started') {
+                    Tone.Transport.start();
+                }
+                musicLoop.start(0);
+            } else if (musicLoop) {
+                musicLoop.stop();
+            }
+        });
+
+        // SFX
+        document.getElementById('sfxToggle').addEventListener('click', async () => {
+            await initAudio();
+            sfxEnabled = !sfxEnabled;
+            document.getElementById('sfxIconOn').classList.toggle('hidden', !sfxEnabled);
+            document.getElementById('sfxIconOff').classList.toggle('hidden', sfxEnabled);
+        });
+
+        // Modal o autorze
+        document.getElementById('aboutBtn').addEventListener('click', () => aboutModal.classList.remove('hidden'));
+        document.getElementById('closeAboutBtn').addEventListener('click', () => aboutModal.classList.add('hidden'));
+
+        // Startowa inicjalizacja rozmiaru
+        window.onload = function () {
+            resizeCanvas();
+        };
+    </script>
+</body>
+</html>
